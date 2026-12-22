@@ -2,8 +2,11 @@
 
 A minimal toy programming language and browser playground powered by a real **4-phase C++ compiler & byte-addressed Virtual Machine** (originally built for a Compiler Construction C-- project).
 
-## Running Locally
-Open [`dukelang/index.html`](dukelang/index.html) directly in any browser — zero build step required.
+## Live Playground
+Try Duke++ live in your browser:
+**https://dukeplusplus.vercel.app**
+
+Or open [`dukelang/index.html`](dukelang/index.html) directly in any browser — zero build step required.
 
 ## Language Syntax
 
