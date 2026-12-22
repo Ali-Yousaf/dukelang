@@ -6,7 +6,7 @@
   const DukeLang = root.DukeLang;
 
   const DEFAULT_CODE = `duke {
-    say "Hello from DukeLang!";
+    say "Hello from Duke++!";
 
     num x = 1;
     loop (x <= 5) {

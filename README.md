@@ -1,4 +1,4 @@
-# DukeLang
+# Duke++
 
 A minimal toy programming language and browser playground powered by a real **4-phase C++ compiler & byte-addressed Virtual Machine** (originally built for a Compiler Construction C-- project).
 
@@ -10,7 +10,7 @@ Or open [`dukelang/index.html`](dukelang/index.html) locally in any browser — 
 
 ## Language Syntax
 
-| DukeLang | Equivalent | Description |
+| Duke++ | Equivalent | Description |
 |---|---|---|
 | `duke { ... }` | `int main()` | Program entry point |
 | `num` | `int` (4 bytes) | Signed 32-bit integer |
@@ -33,7 +33,7 @@ num fact(num n) {
 }
 
 duke {
-    say "Hello from DukeLang!";
+    say "Hello from Duke++!";
 
     num x = 1;
     loop (x <= 5) {
@@ -60,7 +60,7 @@ Both the original C++ implementation and the JavaScript browser port share the e
 ## Repository Structure
 
 ```
-├── dukelang/              # Minimal DukeLang web playground
+├── dukelang/              # Minimal Duke++ web playground
 │   ├── index.html
 │   ├── styles.css
 │   └── js/
