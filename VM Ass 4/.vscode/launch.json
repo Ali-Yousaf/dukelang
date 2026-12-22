@@ -1,0 +1,36 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run / Debug C-- Virtual Machine",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/vm.exe",
+            "args": [
+                "valid.cmm",
+                "tac.txt",
+                "symbol_table.txt",
+                "vm_output.txt"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [
+                {
+                    "name": "PATH",
+                    "value": "C:\\MinGW\\bin;${env:PATH}"
+                }
+            ],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "miDebuggerPath": "C:\\MinGW\\bin\\gdb.exe",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ],
+            "preLaunchTask": "Build C-- Virtual Machine"
+        }
+    ]
+}

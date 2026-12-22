@@ -1,0 +1,19 @@
+{
+    "terminal.integrated.env.windows": {
+        "PATH": "C:\\MinGW\\bin;${env:PATH}"
+    },
+    "code-runner.runInTerminal": true,
+    "code-runner.saveFileBeforeRun": true,
+    "code-runner.preserveFocus": false,
+    "code-runner.executorMap": {
+        "cpp": "cd $workspaceRoot && C:\\MinGW\\bin\\g++.exe -std=c++14 lexer.cpp parser.cpp vm.cpp main.cpp -o vm.exe && .\\vm.exe"
+    },
+    "files.associations": {
+        "*.cmm": "c",
+        "*.h": "cpp",
+        "*.cpp": "cpp"
+    },
+    "files.exclude": {
+        "**/.vs": true
+    }
+}

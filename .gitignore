@@ -1,0 +1,10 @@
+# Compiled binaries & Visual Studio caches
+*.exe
+*.obj
+*.o
+*.out
+.vs/
+
+# OS / Editor clutter
+.DS_Store
+Thumbs.db

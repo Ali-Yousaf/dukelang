@@ -1,0 +1,77 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "type": "cppbuild",
+            "label": "Build C-- Virtual Machine",
+            "command": "C:\\MinGW\\bin\\g++.exe",
+            "args": [
+                "-g",
+                "-std=c++14",
+                "-Wall",
+                "-Wextra",
+                "${workspaceFolder}\\lexer.cpp",
+                "${workspaceFolder}\\parser.cpp",
+                "${workspaceFolder}\\vm.cpp",
+                "${workspaceFolder}\\main.cpp",
+                "-o",
+                "${workspaceFolder}\\vm.exe"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PATH": "C:\\MinGW\\bin;${env:PATH}"
+                }
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "detail": "Compiles lexer.cpp, parser.cpp, vm.cpp, and main.cpp into vm.exe"
+        },
+        {
+            "type": "shell",
+            "label": "Build & Run C-- Virtual Machine",
+            "command": "C:\\MinGW\\bin\\g++.exe -g -std=c++14 -Wall -Wextra lexer.cpp parser.cpp vm.cpp main.cpp -o vm.exe ; if ($?) { .\\vm.exe }",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PATH": "C:\\MinGW\\bin;${env:PATH}"
+                }
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": "test",
+            "detail": "Compiles and executes the C-- Compiler & Virtual Machine in the integrated terminal"
+        },
+        {
+            "type": "cppbuild",
+            "label": "C/C++: g++.exe build active file",
+            "command": "C:\\MinGW\\bin\\g++.exe",
+            "args": [
+                "-g",
+                "-std=c++14",
+                "${workspaceFolder}\\lexer.cpp",
+                "${workspaceFolder}\\parser.cpp",
+                "${workspaceFolder}\\vm.cpp",
+                "${workspaceFolder}\\main.cpp",
+                "-o",
+                "${workspaceFolder}\\vm.exe"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PATH": "C:\\MinGW\\bin;${env:PATH}"
+                }
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Multi-file build for VS Code C/C++ Run/Debug button"
+        }
+    ]
+}

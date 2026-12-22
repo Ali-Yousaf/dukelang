@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DukeLang — Minimal Compiler &amp; VM Toy Language</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="container">
+    <!-- Hero -->
+    <header class="hero">
+      <h1 class="hero-title">Duke<span>Lang</span></h1>
+      <p class="hero-subtitle">
+        A minimal toy programming language powered by a real 4-phase compiler &amp; byte-addressed virtual machine.
+      </p>
+      <div class="hero-actions">
+        <a href="#playground" class="btn btn-primary">Playground</a>
+        <a
+          href="https://github.com/Ali-Yousaf/dukelang"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-outline"
+        >
+          View Source
+        </a>
+      </div>
+      <p class="hero-meta">
+        DFA Lexer &rarr; LL(1) Parser &rarr; Three-Address Code &rarr; Stack VM
+      </p>
+    </header>
+
+    <!-- Playground -->
+    <section id="playground" class="section">
+      <div class="section-header">
+        <h2>Playground</h2>
+        <div class="playground-actions">
+          <button id="runBtn" class="btn btn-primary btn-sm" title="Run code (Ctrl+Enter)">Run</button>
+          <button id="clearBtn" class="btn btn-outline btn-sm" title="Clear output">Clear</button>
+        </div>
+      </div>
+
+      <div class="editor-box">
+        <div class="line-numbers" id="lineNumbers" aria-hidden="true"></div>
+        <div class="editor-surface">
+          <pre class="code-highlight" id="codeHighlight" aria-hidden="true"><code id="codeHighlightContent"></code></pre>
+          <textarea
+            id="codeInput"
+            class="code-textarea"
+            spellcheck="false"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            aria-label="DukeLang source code editor"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Output Terminal -->
+      <div class="output-box">
+        <div class="output-header">
+          <span class="output-title">Output</span>
+          <span class="output-status" id="statusText">Ready</span>
+        </div>
+        <div class="output-body" id="outputBody" role="log" aria-live="polite"></div>
+
+        <!-- Inline prompt shown only when `ask` is executed -->
+        <form class="ask-prompt hidden" id="askPromptForm">
+          <span class="ask-prompt-label" id="askPromptLabel">ask x:</span>
+          <input
+            type="text"
+            id="askPromptField"
+            class="ask-prompt-input"
+            placeholder="Enter value and press Enter"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary btn-sm">Submit</button>
+        </form>
+      </div>
+
+      <!-- Optional collapsible 4-phase compiler inspector -->
+      <details class="pipeline-details" id="pipelineDetails">
+        <summary>Inspect Compiler Pipeline (Tokens &middot; TAC &middot; Symbol Table &middot; VM Memory)</summary>
+        <div class="pipeline-body">
+          <div class="pipeline-tabs" role="tablist">
+            <button class="ptab active" role="tab" data-ptab="tac" aria-selected="true">TAC</button>
+            <button class="ptab" role="tab" data-ptab="symbols" aria-selected="false">Symbol Table</button>
+            <button class="ptab" role="tab" data-ptab="vm" aria-selected="false">VM Memory</button>
+            <button class="ptab" role="tab" data-ptab="tokens" aria-selected="false">DFA Tokens</button>
+          </div>
+
+          <div class="ppanel active" id="ppanel-tac">
+            <pre class="pipeline-pre" id="tacOutput">Run code to inspect Three-Address Code.</pre>
+          </div>
+
+          <div class="ppanel" id="ppanel-symbols">
+            <div class="table-wrap">
+              <table class="mini-table" id="symTable">
+                <thead>
+                  <tr><th>Name</th><th>Scope</th><th>Type</th><th>Addr</th><th>Init</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="ppanel" id="ppanel-vm">
+            <div class="table-wrap">
+              <table class="mini-table" id="memTable">
+                <thead>
+                  <tr><th>Name</th><th>Scope</th><th>Type</th><th>Addr</th><th>Final Value</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="ppanel" id="ppanel-tokens">
+            <div class="table-wrap">
+              <table class="mini-table" id="tokenTable">
+                <thead>
+                  <tr><th>Line</th><th>Token</th><th>Lexeme</th><th>DFA Path</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Documentation -->
+    <section id="docs" class="section">
+      <div class="section-header">
+        <h2>Documentation</h2>
+      </div>
+      <p class="docs-intro">
+        DukeLang is a small, statically typed language built on top of a C++ C-- compiler.
+        Programs start inside a <code>duke { ... }</code> block and support integers, characters, conditionals, loops, I/O, and recursive functions.
+      </p>
+
+      <div class="docs-grid">
+        <article class="doc-card">
+          <h3>General</h3>
+          <p><code>duke { ... }</code> is the entry point of your program. Supports <code>//</code> and <code>/* ... */</code> comments.</p>
+          <pre><code>duke {
+    // your code starts here
+    say "Hello, DukeLang!";
+}</code></pre>
+        </article>
+
+        <article class="doc-card">
+          <h3>Variables &amp; Types</h3>
+          <p>Use <code>num</code> for 4-byte integers and <code>ch</code> for 1-byte characters. Booleans <code>true</code> and <code>false</code> map to <code>1</code> and <code>0</code>.</p>
+          <pre><code>duke {
+    num age = 21;
+    ch grade = 'A';
+    num active = true;
+    say age;
+}</code></pre>
+        </article>
+
+        <article class="doc-card">
+          <h3>Built-ins</h3>
+          <p>Use <code>say</code> to print values or strings, and <code>ask</code> to read user input into a variable.</p>
+          <pre><code>duke {
+    num x = 0;
+    say "Enter a number:";
+    ask x;
+    say x * 2;
+}</code></pre>
+        </article>
+
+        <article class="doc-card">
+          <h3>Conditionals</h3>
+          <p>Branch using <code>when</code>, <code>else when</code>, and <code>else</code> with <code>&lt; &lt;= &gt; &gt;= == !=</code>.</p>
+          <pre><code>duke {
+    num score = 85;
+    when (score &gt;= 90) {
+        say "Excellent";
+    } else when (score &gt;= 70) {
+        say "Solid";
+    } else {
+        say "Keep going";
+    }
+}</code></pre>
+        </article>
+
+        <article class="doc-card">
+          <h3>Loops</h3>
+          <p>Use <code>loop</code> for while-loops and <code>for</code> for counted loops.</p>
+          <pre><code>duke {
+    num i = 1;
+    loop (i &lt;= 3) {
+        say i;
+        i = i + 1;
+    }
+
+    for (num k = 0; k &lt; 3; k = k + 1) {
+        say k * 10;
+    }
+}</code></pre>
+        </article>
+
+        <article class="doc-card">
+          <h3>Functions</h3>
+          <p>Define typed functions above <code>duke { }</code> and return values using <code>give</code>. Recursion is supported via VM call frames.</p>
+          <pre><code>num fact(num n) {
+    when (n &lt;= 1) {
+        give 1;
+    }
+    give n * fact(n - 1);
+}
+
+duke {
+    say fact(5);
+}</code></pre>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>
+        DukeLang &middot; Built by
+        <a href="https://github.com/Ali-Yousaf" target="_blank" rel="noopener noreferrer">Ali Yousaf</a>
+      </p>
+    </footer>
+  </main>
+
+  <script defer src="js/lexer.js"></script>
+  <script defer src="js/parser.js"></script>
+  <script defer src="js/vm.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

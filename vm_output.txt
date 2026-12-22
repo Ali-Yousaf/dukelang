@@ -1,0 +1,108 @@
+======================================================================================
+                   VIRTUAL MACHINE QUADRUPLE / INSTRUCTION TABLE                      
+======================================================================================
+Line  OpID    Mnemonic    Arg1                    Arg2            Result / Target         
+--------------------------------------------------------------------------------------
+1     4       ASSIGN      0 (const)               -               count [@0]              
+2     4       ASSIGN      5 (const)               -               limit [@4]              
+3     4       ASSIGN      'a' (const)             -               grade [@8]              
+4     1       FUNC        -                       -               showBanner (line 4)     
+5     4       ASSIGN      'S' (const)             -               tag [@9]                
+6     17      OUT         tag [@9]                -               -                       
+7     21      RETURN      1 (const)               -               -                       
+8     2       ENDFUNC     -                       -               showBanner (line 4)     
+9     1       FUNC        -                       -               updateCount (line 9)    
+10    19      PARAM_IN    -                       -               current [@10]           
+11    19      PARAM_IN    -                       -               step [@14]              
+12    12      GE          current [@10]           0 (const)       t1 [@22]                
+13    15      IF_GOTO     t1 [@22]                -               L1 (line 15)            
+14    14      GOTO        -                       -               L2 (line 19)            
+15    3       LABEL       -                       -               L1 (line 15)            
+16    5       ADD         current [@10]           step [@14]      t2 [@26]                
+17    4       ASSIGN      t2 [@26]                -               updated [@18]           
+18    14      GOTO        -                       -               L3 (line 22)            
+19    3       LABEL       -                       -               L2 (line 19)            
+20    6       SUB         current [@10]           step [@14]      t3 [@30]                
+21    4       ASSIGN      t3 [@30]                -               updated [@18]           
+22    3       LABEL       -                       -               L3 (line 22)            
+23    21      RETURN      updated [@18]           -               -                       
+24    2       ENDFUNC     -                       -               updateCount (line 9)    
+25    1       FUNC        -                       -               main (line 25)          
+26    4       ASSIGN      0 (const)               -               ready [@34]             
+27    20      CALL        showBanner (line 4)     0 (const)       t4 [@38]                
+28    4       ASSIGN      t4 [@38]                -               ready [@34]             
+29    3       LABEL       -                       -               L4 (line 29)            
+30    9       LT          count [@0]              limit [@4]      t5 [@42]                
+31    15      IF_GOTO     t5 [@42]                -               L5 (line 33)            
+32    14      GOTO        -                       -               L6 (line 47)            
+33    3       LABEL       -                       -               L5 (line 33)            
+34    16      IN          -                       -               count [@0]              
+35    18      PARAM       count [@0]              -               -                       
+36    18      PARAM       1 (const)               -               -                       
+37    20      CALL        updateCount (line 9)    2 (const)       t6 [@46]                
+38    4       ASSIGN      t6 [@46]                -               count [@0]              
+39    13      EQ          count [@0]              limit [@4]      t7 [@50]                
+40    15      IF_GOTO     t7 [@50]                -               L7 (line 42)            
+41    14      GOTO        -                       -               L8 (line 44)            
+42    3       LABEL       -                       -               L7 (line 42)            
+43    4       ASSIGN      'y' (const)             -               grade [@8]              
+44    3       LABEL       -                       -               L8 (line 44)            
+45    17      OUT         count [@0]              -               -                       
+46    14      GOTO        -                       -               L4 (line 29)            
+47    3       LABEL       -                       -               L6 (line 47)            
+48    17      OUT         grade [@8]              -               -                       
+49    21      RETURN      count [@0]              -               -                       
+50    2       ENDFUNC     -                       -               main (line 25)          
+======================================================================================
+
+==================================================================================
+                            EXECUTION TRACE & I/O LOG                             
+==================================================================================
+  [GLOBAL INIT] count = 0
+  [GLOBAL INIT] limit = 5
+  [GLOBAL INIT] grade = 97
+  [CALL] showBanner()
+  [OUT] tag [@9] => 'S'
+  [RET]  showBanner returned 1 -> t4
+  [IN]  count [@0] <= 2
+  [CALL] updateCount(2, 1)
+  [RET]  updateCount returned 3 -> t6
+  [OUT] count [@0] => 3
+  [IN]  count [@0] <= -1
+  [CALL] updateCount(-1, 1)
+  [RET]  updateCount returned -2 -> t6
+  [OUT] count [@0] => -2
+  [IN]  count [@0] <= 4
+  [CALL] updateCount(4, 1)
+  [RET]  updateCount returned 5 -> t6
+  [OUT] count [@0] => 5
+  [OUT] grade [@8] => 'y'
+  [RET]  main returned 5
+----------------------------------------------------------------------------------
+  Program Exit Status (main return value): 5
+==================================================================================
+
+==================================================================================
+                    VIRTUAL MACHINE MEMORY STATE (POST-EXECUTION)                 
+==================================================================================
+Name            Scope         Type          Address     Init Value    Final Memory  
+----------------------------------------------------------------------------------
+count           global        int           0           0             5             
+limit           global        int           4           5             5             
+grade           global        char          8           'a'           'y'           
+showBanner      global        func (int)    9           -             -             
+tag             showBanner    char          9           'S'           'S'           
+updateCount     global        func (int)    10          -             -             
+current         updateCount   int           10          0             4             
+step            updateCount   int           14          0             1             
+updated         updateCount   int           18          0             5             
+t1              updateCount   int           22          0             1             
+t2              updateCount   int           26          0             5             
+t3              updateCount   int           30          0             -2            
+main            global        func (int)    34          -             -             
+ready           main          int           34          0             1             
+t4              main          int           38          0             1             
+t5              main          int           42          0             0             
+t6              main          int           46          0             5             
+t7              main          int           50          0             1             
+==================================================================================

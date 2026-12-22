@@ -1,0 +1,54 @@
+==========================================================
+                 THREE-ADDRESS CODE (TAC)                 
+==========================================================
+  1 |     count = 0
+  2 |     limit = 5
+  3 |     grade = 'a'
+  4 | func showBanner:
+  5 |     tag = 'S'
+  6 |     out tag
+  7 |     return 1
+  8 |     endfunc showBanner
+  9 | func updateCount:
+ 10 |     param_in current
+ 11 |     param_in step
+ 12 |     t1 = current >= 0
+ 13 |     if t1 goto L1
+ 14 |     goto L2
+ 15 | L1:
+ 16 |     t2 = current + step
+ 17 |     updated = t2
+ 18 |     goto L3
+ 19 | L2:
+ 20 |     t3 = current - step
+ 21 |     updated = t3
+ 22 | L3:
+ 23 |     return updated
+ 24 |     endfunc updateCount
+ 25 | func main:
+ 26 |     ready = 0
+ 27 |     t4 = call showBanner, 0
+ 28 |     ready = t4
+ 29 | L4:
+ 30 |     t5 = count < limit
+ 31 |     if t5 goto L5
+ 32 |     goto L6
+ 33 | L5:
+ 34 |     in count
+ 35 |     param count
+ 36 |     param 1
+ 37 |     t6 = call updateCount, 2
+ 38 |     count = t6
+ 39 |     t7 = count == limit
+ 40 |     if t7 goto L7
+ 41 |     goto L8
+ 42 | L7:
+ 43 |     grade = 'y'
+ 44 | L8:
+ 45 |     out count
+ 46 |     goto L4
+ 47 | L6:
+ 48 |     out grade
+ 49 |     return count
+ 50 |     endfunc main
+==========================================================

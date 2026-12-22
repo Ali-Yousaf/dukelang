@@ -1,0 +1,573 @@
+/* ================================================================
+   styles.css -- DukeLang Minimal Playground (BhaiLang-inspired)
+   ================================================================ */
+
+:root {
+  --bg: #111317;
+  --surface: #181b21;
+  --surface-2: #1f232b;
+  --border: #2a2f3a;
+  --border-hover: #3c4353;
+
+  --text: #f3f4f6;
+  --text-dim: #9ca3af;
+  --text-muted: #6b7280;
+
+  --accent: #ff6b35;
+  --accent-hover: #ff8254;
+  --green: #34d399;
+  --red: #f87171;
+  --blue: #60a5fa;
+  --yellow: #fbbf24;
+  --purple: #c084fc;
+
+  --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+  --radius: 10px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 20px 64px;
+}
+
+/* ---------------- Hero ---------------- */
+
+.hero {
+  text-align: center;
+  padding: 80px 0 56px;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: clamp(2.8rem, 7vw, 4.2rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.hero-title span {
+  color: var(--accent);
+}
+
+.hero-subtitle {
+  margin: 18px auto 0;
+  max-width: 540px;
+  font-size: 1.08rem;
+  color: var(--text-dim);
+}
+
+.hero-actions {
+  margin-top: 28px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hero-meta {
+  margin: 22px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* ---------------- Buttons ---------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 10px 22px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-sm {
+  font-size: 0.84rem;
+  padding: 7px 16px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-outline:hover {
+  border-color: var(--border-hover);
+  background: var(--surface);
+}
+
+/* ---------------- Sections ---------------- */
+
+.section {
+  padding-top: 32px;
+  margin-bottom: 56px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.section-header h2 {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.playground-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------------- Editor ---------------- */
+
+.editor-box {
+  display: flex;
+  height: 360px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.editor-box:focus-within {
+  border-color: var(--border-hover);
+}
+
+.line-numbers {
+  width: 44px;
+  padding: 16px 8px 16px 0;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  background: #14171d;
+  border-right: 1px solid var(--border);
+  user-select: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.line-num {
+  height: calc(14px * 1.6);
+}
+
+.line-num.error-line {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.editor-surface {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.code-highlight,
+.code-textarea {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 16px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+  border: none;
+  outline: none;
+}
+
+.code-highlight {
+  pointer-events: none;
+  color: var(--text);
+  z-index: 1;
+}
+
+.code-textarea {
+  background: transparent;
+  color: transparent;
+  caret-color: var(--accent);
+  resize: none;
+  z-index: 2;
+}
+
+.code-textarea::selection {
+  background: rgba(255, 107, 53, 0.28);
+}
+
+/* Syntax Colors */
+.hl-entry { color: var(--accent); font-weight: 600; }
+.hl-type { color: var(--blue); font-weight: 600; }
+.hl-kw { color: var(--purple); font-weight: 600; }
+.hl-io { color: var(--yellow); font-weight: 600; }
+.hl-bool { color: var(--blue); }
+.hl-num { color: var(--yellow); }
+.hl-str { color: var(--green); }
+.hl-comment { color: #647084; font-style: italic; }
+.hl-fn { color: #93c5fd; }
+
+/* ---------------- Output Box ---------------- */
+
+.output-box {
+  margin-top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.output-title {
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.output-status {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.output-status.ok { color: var(--green); }
+.output-status.err { color: var(--red); }
+.output-status.wait { color: var(--yellow); }
+
+.output-body {
+  min-height: 92px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.out-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.out-line.is-input {
+  color: var(--blue);
+}
+
+.out-line.is-error {
+  color: var(--red);
+}
+
+.out-placeholder {
+  color: var(--text-muted);
+}
+
+/* Inline Ask Prompt */
+.ask-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(251, 191, 36, 0.08);
+  border-top: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+.ask-prompt.hidden {
+  display: none;
+}
+
+.ask-prompt-label {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+.ask-prompt-input {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.ask-prompt-input:focus {
+  border-color: var(--accent);
+}
+
+/* ---------------- Collapsible Compiler Pipeline ---------------- */
+
+.pipeline-details {
+  margin-top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.pipeline-details summary {
+  padding: 11px 16px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pipeline-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.pipeline-details summary::after {
+  content: "+";
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.pipeline-details[open] summary::after {
+  content: "−";
+}
+
+.pipeline-details summary:hover {
+  color: var(--text);
+}
+
+.pipeline-body {
+  border-top: 1px solid var(--border);
+  padding: 12px 14px;
+}
+
+.pipeline-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.ptab {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.ptab:hover {
+  color: var(--text);
+}
+
+.ptab.active {
+  background: var(--surface-2);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.ppanel {
+  display: none;
+}
+
+.ppanel.active {
+  display: block;
+}
+
+.pipeline-pre {
+  margin: 0;
+  padding: 12px;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--bg);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.table-wrap {
+  max-height: 240px;
+  overflow: auto;
+  background: var(--bg);
+  border-radius: 6px;
+}
+
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.mini-table th,
+.mini-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.mini-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+/* ---------------- Documentation ---------------- */
+
+.docs-intro {
+  margin: 0 0 24px;
+  color: var(--text-dim);
+  font-size: 0.96rem;
+}
+
+.docs-intro code,
+.doc-card p code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--accent);
+  background: rgba(255, 107, 53, 0.1);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.docs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.doc-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-card h3 {
+  margin: 0 0 6px;
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+
+.doc-card p {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+  color: var(--text-dim);
+}
+
+.doc-card pre {
+  margin: auto 0 0;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+/* ---------------- Footer ---------------- */
+
+.footer {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.footer a {
+  color: var(--text-dim);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 720px) {
+  .hero {
+    padding: 52px 0 36px;
+  }
+
+  .docs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-box {
+    height: 300px;
+  }
+}

@@ -1,0 +1,48 @@
+// a valid C-- program exercising all Assignment 4 Virtual Machine features:
+// 1. Initialization, assignment, branch statements (if/else, while), in and out (70 marks)
+// 2. Parameterless functions (15 marks)
+// 3. Functions with parameters and return values (15 marks)
+
+int count = 0;
+int limit = 5;
+char grade = 'a';
+
+// Parameterless function (15 marks)
+int showBanner() {
+    char tag = 'S';
+    out tag;
+    return 1;
+}
+
+// Function with parameters and return value (15 marks)
+int updateCount(int current, int step) {
+    int updated;
+    if (current >= 0) {
+        updated = current + step;
+    } else {
+        updated = current - step;
+    }
+    return updated;
+}
+
+int main() {
+    int ready = 0;
+    ready = showBanner();
+
+    /* loop until count
+       reaches the limit */
+    while (count < limit) {
+        in count;
+
+        count = updateCount(count, 1);
+
+        if (count == limit) {
+            grade = 'y';
+        }
+
+        out count;
+    }
+
+    out grade;
+    return count;
+}
