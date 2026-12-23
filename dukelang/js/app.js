@@ -1,5 +1,7 @@
 /* ================================================================
-   app.js -- DukeLang Minimal Playground Controller
+   app.js -- Duke++ Minimal Playground Controller
+   Includes VS Code-style auto-closing pairs, smart Enter/indent,
+   and an IDE code formatter (Shift+Alt+F or Format button).
    ================================================================ */
 
 (function (root) {
@@ -23,6 +25,15 @@
     }
 }`;
 
+  const INDENT = "    ";
+  const PAIRS = {
+    "{": "}",
+    "(": ")",
+    '"': '"',
+    "'": "'",
+  };
+  const CLOSERS = new Set(["}", ")", '"', "'"]);
+
   // DOM
   const codeInput = document.getElementById("codeInput");
   const codeHighlight = document.getElementById("codeHighlight");
@@ -30,6 +41,7 @@
   const lineNumbers = document.getElementById("lineNumbers");
 
   const runBtn = document.getElementById("runBtn");
+  const formatBtn = document.getElementById("formatBtn");
   const clearBtn = document.getElementById("clearBtn");
   const statusText = document.getElementById("statusText");
   const outputBody = document.getElementById("outputBody");
@@ -48,6 +60,7 @@
 
   let vm = null;
   let errorLineNumber = null;
+  let lastCompiled = null;
 
   // ---------------- Syntax Highlighting ----------------
 
@@ -121,6 +134,280 @@
     lineNumbers.scrollTop = codeInput.scrollTop;
   }
 
+  // ---------------- Duke++ IDE Code Formatter ----------------
+
+  function formatLineCode(segment) {
+    // Preserve string literals, char literals, and inline comments verbatim
+    const placeholders = [];
+    const masked = segment.replace(
+      /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g,
+      (m) => {
+        const key = `__PH${placeholders.length}__`;
+        placeholders.push(m);
+        return key;
+      }
+    );
+
+    let s = masked.trim().replace(/\s+/g, " ");
+    if (!s) return "";
+
+    // Normalize spacing around punctuation and operators
+    s = s
+      .replace(/\s*;\s*/g, "; ")
+      .replace(/\s*,\s*/g, ", ")
+      .replace(/\(\s+/g, "(")
+      .replace(/\s+\)/g, ")")
+      .replace(/\s*(==|!=|<=|>=)\s*/g, " $1 ")
+      .replace(/(?<![=!<>])=(?!=)/g, " = ")
+      .replace(/(?<![<])<(?!=)/g, " < ")
+      .replace(/(?<![>])>(?!=)/g, " > ")
+      .replace(/\s*([+\-*/%])\s*/g, " $1 ")
+      // Fix unary minus after (, =, ,, return, or operators
+      .replace(/([(,=<>!+\-*/%]|\bgive|\bsay)\s+-\s+(\w+|\()/g, "$1 -$2")
+      // Space after control-flow keywords before '('
+      .replace(/\b(when|loop|for)\s*\(/g, "$1 (")
+      // Space before '{'
+      .replace(/\s*\{/g, " {")
+      // Clean '} else'
+      .replace(/\}\s*else\b/g, "} else")
+      // Clean spaces before semicolons
+      .replace(/\s+;/g, ";")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+
+    // Restore strings/chars/comments
+    s = s.replace(/__PH(\d+)__/g, (_, i) => placeholders[Number(i)]);
+    return s;
+  }
+
+  function formatDukeCode(source) {
+    const rawLines = source.replace(/\r\n/g, "\n").split("\n");
+
+    // Pre-pass: attach standalone opening '{' onto previous non-empty line (K&R style)
+    const mergedLines = [];
+    for (const raw of rawLines) {
+      const trimmed = raw.trim();
+      if (
+        trimmed === "{" &&
+        mergedLines.length > 0 &&
+        mergedLines[mergedLines.length - 1].trim() !== "" &&
+        !mergedLines[mergedLines.length - 1].trim().startsWith("//") &&
+        !mergedLines[mergedLines.length - 1].trim().endsWith("{")
+      ) {
+        mergedLines[mergedLines.length - 1] =
+          mergedLines[mergedLines.length - 1].trimEnd() + " {";
+      } else {
+        mergedLines.push(raw);
+      }
+    }
+
+    let depth = 0;
+    const out = [];
+    let prevBlank = false;
+
+    for (const raw of mergedLines) {
+      const trimmed = raw.trim();
+
+      if (!trimmed) {
+        if (!prevBlank && out.length > 0) {
+          out.push("");
+          prevBlank = true;
+        }
+        continue;
+      }
+      prevBlank = false;
+
+      // Full-line comment: keep text intact, just indent properly
+      if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) {
+        out.push(INDENT.repeat(depth) + trimmed);
+        continue;
+      }
+
+      const formatted = formatLineCode(trimmed);
+
+      // Count braces outside strings/chars/comments
+      const stripped = formatted
+        .replace(/\/\/[^\n]*/g, "")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/"(?:\\.|[^"\\])*"/g, "")
+        .replace(/'(?:\\.|[^'\\])*'/g, "");
+
+      const leadingClose = stripped.startsWith("}");
+      if (leadingClose && depth > 0) {
+        depth--;
+      }
+
+      out.push(INDENT.repeat(depth) + formatted);
+
+      // Adjust depth for braces on this line
+      let delta = 0;
+      for (const ch of stripped) {
+        if (ch === "{") delta++;
+        else if (ch === "}") delta--;
+      }
+      // If we already decremented for the leading '}', add 1 back to delta
+      depth = Math.max(0, depth + delta + (leadingClose ? 1 : 0));
+    }
+
+    // Remove trailing blank lines
+    while (out.length > 0 && out[out.length - 1] === "") {
+      out.pop();
+    }
+
+    return out.join("\n");
+  }
+
+  function applyFormat() {
+    const formatted = formatDukeCode(codeInput.value);
+    codeInput.value = formatted;
+    updateEditorVisuals();
+  }
+
+  // ---------------- VS Code Editor Behavior ----------------
+
+  function replaceRange(start, end, text, cursorStart, cursorEnd = cursorStart) {
+    const val = codeInput.value;
+    codeInput.value = val.slice(0, start) + text + val.slice(end);
+    codeInput.selectionStart = cursorStart;
+    codeInput.selectionEnd = cursorEnd;
+    errorLineNumber = null;
+    updateEditorVisuals();
+  }
+
+  function getLineStart(val, pos) {
+    const nl = val.lastIndexOf("\n", pos - 1);
+    return nl === -1 ? 0 : nl + 1;
+  }
+
+  function getLineIndent(val, pos) {
+    const lineStart = getLineStart(val, pos);
+    const match = val.slice(lineStart).match(/^[ \t]*/);
+    return match ? match[0] : "";
+  }
+
+  codeInput.addEventListener("keydown", (e) => {
+    const val = codeInput.value;
+    const start = codeInput.selectionStart;
+    const end = codeInput.selectionEnd;
+    const hasSelection = start !== end;
+
+    // Ctrl+Enter / Cmd+Enter -> Run
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      runCode();
+      return;
+    }
+
+    // Shift+Alt+F -> Format (VS Code shortcut)
+    if (e.shiftKey && e.altKey && (e.key === "F" || e.key === "f")) {
+      e.preventDefault();
+      applyFormat();
+      return;
+    }
+
+    // Tab / Shift+Tab
+    if (e.key === "Tab") {
+      e.preventDefault();
+      if (e.shiftKey) {
+        const lineStart = getLineStart(val, start);
+        const lineSlice = val.slice(lineStart, lineStart + 4);
+        let removeCount = 0;
+        while (removeCount < lineSlice.length && lineSlice[removeCount] === " ") {
+          removeCount++;
+        }
+        if (removeCount === 0 && val[lineStart] === "\t") removeCount = 1;
+        if (removeCount > 0) {
+          replaceRange(
+            lineStart,
+            lineStart + removeCount,
+            "",
+            Math.max(lineStart, start - removeCount),
+            Math.max(lineStart, end - removeCount)
+          );
+        }
+      } else {
+        replaceRange(start, end, INDENT, start + INDENT.length);
+      }
+      return;
+    }
+
+    // Skip over closing delimiter if already right in front of cursor
+    if (!hasSelection && CLOSERS.has(e.key) && val[start] === e.key) {
+      // For quotes, only skip over if it matches next char
+      if (e.key === "}" || e.key === ")" || e.key === '"' || e.key === "'") {
+        e.preventDefault();
+        codeInput.selectionStart = codeInput.selectionEnd = start + 1;
+        return;
+      }
+    }
+
+    // Auto-close pairs: {, (, ", '
+    if (Object.prototype.hasOwnProperty.call(PAIRS, e.key)) {
+      const closeChar = PAIRS[e.key];
+      // Don't auto-close quote when directly attached to a word char
+      if ((e.key === '"' || e.key === "'") && !hasSelection && /\w/.test(val[start - 1] || "")) {
+        return;
+      }
+      e.preventDefault();
+      if (hasSelection) {
+        const selected = val.slice(start, end);
+        replaceRange(
+          start,
+          end,
+          e.key + selected + closeChar,
+          start + 1,
+          end + 1
+        );
+      } else {
+        replaceRange(start, end, e.key + closeChar, start + 1);
+      }
+      return;
+    }
+
+    // Auto-dedent when typing '}' on an indented blank line
+    if (!hasSelection && e.key === "}") {
+      const lineStart = getLineStart(val, start);
+      const beforeCursor = val.slice(lineStart, start);
+      if (/^[ ]{4,}$/.test(beforeCursor)) {
+        e.preventDefault();
+        replaceRange(start - 4, start, "}", start - 3);
+        return;
+      }
+    }
+
+    // Pair Backspace: delete both characters when cursor is inside empty pair
+    if (!hasSelection && e.key === "Backspace" && start > 0) {
+      const prev = val[start - 1];
+      const next = val[start];
+      if (PAIRS[prev] && PAIRS[prev] === next) {
+        e.preventDefault();
+        replaceRange(start - 1, start + 1, "", start - 1);
+        return;
+      }
+    }
+
+    // Smart Enter: expand `{|}` and preserve/increase indentation
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const baseIndent = getLineIndent(val, start);
+      const prevNonSpace = val.slice(0, start).trimEnd().slice(-1);
+      const nextChar = val[end];
+
+      if (prevNonSpace === "{" && nextChar === "}") {
+        const inner = "\n" + baseIndent + INDENT;
+        const closing = "\n" + baseIndent;
+        replaceRange(start, end, inner + closing, start + inner.length);
+      } else if (prevNonSpace === "{") {
+        const insert = "\n" + baseIndent + INDENT;
+        replaceRange(start, end, insert, start + insert.length);
+      } else {
+        const insert = "\n" + baseIndent;
+        replaceRange(start, end, insert, start + insert.length);
+      }
+      return;
+    }
+  });
+
   // ---------------- Output & Pipeline Rendering ----------------
 
   function setStatus(text, kind = "") {
@@ -184,8 +471,6 @@
   }
 
   // ---------------- Run & Ask Input ----------------
-
-  let lastCompiled = null;
 
   function showAskPrompt(info) {
     askPromptLabel.textContent = `ask ${info.varName} (${info.varType}):`;
@@ -279,23 +564,8 @@
   });
 
   codeInput.addEventListener("scroll", syncScroll);
-
-  codeInput.addEventListener("keydown", (e) => {
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const s = codeInput.selectionStart;
-      const end = codeInput.selectionEnd;
-      codeInput.value = codeInput.value.slice(0, s) + "    " + codeInput.value.slice(end);
-      codeInput.selectionStart = codeInput.selectionEnd = s + 4;
-      updateEditorVisuals();
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-      e.preventDefault();
-      runCode();
-    }
-  });
-
   runBtn.addEventListener("click", runCode);
+  formatBtn.addEventListener("click", applyFormat);
   clearBtn.addEventListener("click", clearOutput);
 
   ptabs.forEach((btn) => {

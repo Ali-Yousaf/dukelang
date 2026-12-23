@@ -186,7 +186,8 @@ body {
   text-align: right;
   font-family: var(--font-mono);
   font-size: 14px;
-  line-height: 1.6;
+  font-weight: 400;
+  line-height: 22.4px;
   color: var(--text-muted);
   background: #14171d;
   border-right: 1px solid var(--border);
@@ -196,7 +197,7 @@ body {
 }
 
 .line-num {
-  height: calc(14px * 1.6);
+  height: 22.4px;
 }
 
 .line-num.error-line {
@@ -215,15 +216,27 @@ body {
 .code-textarea {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
   padding: 16px;
   font-family: var(--font-mono);
   font-size: 14px;
-  line-height: 1.6;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 22.4px;
+  letter-spacing: 0;
+  word-spacing: 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
   tab-size: 4;
+  -moz-tab-size: 4;
   white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
   overflow: auto;
-  border: none;
+  border: 0;
   outline: none;
 }
 
@@ -233,27 +246,38 @@ body {
   z-index: 1;
 }
 
+.code-highlight code,
+.code-highlight span {
+  font: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  font-kerning: inherit;
+  font-variant-ligatures: inherit;
+  font-feature-settings: inherit;
+}
+
 .code-textarea {
   background: transparent;
   color: transparent;
+  -webkit-text-fill-color: transparent;
   caret-color: var(--accent);
   resize: none;
   z-index: 2;
 }
 
 .code-textarea::selection {
-  background: rgba(255, 107, 53, 0.28);
+  background: rgba(255, 107, 53, 0.3);
 }
 
-/* Syntax Colors */
-.hl-entry { color: var(--accent); font-weight: 600; }
-.hl-type { color: var(--blue); font-weight: 600; }
-.hl-kw { color: var(--purple); font-weight: 600; }
-.hl-io { color: var(--yellow); font-weight: 600; }
+/* Syntax Colors (keep identical font-weight & font-style so caret never drifts) */
+.hl-entry { color: var(--accent); }
+.hl-type { color: var(--blue); }
+.hl-kw { color: var(--purple); }
+.hl-io { color: var(--yellow); }
 .hl-bool { color: var(--blue); }
 .hl-num { color: var(--yellow); }
 .hl-str { color: var(--green); }
-.hl-comment { color: #647084; font-style: italic; }
+.hl-comment { color: #647084; }
 .hl-fn { color: #93c5fd; }
 
 /* ---------------- Output Box ---------------- */
