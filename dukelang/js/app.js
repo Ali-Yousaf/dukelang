@@ -61,6 +61,10 @@
   let vm = null;
   let errorLineNumber = null;
   let lastCompiled = null;
+  let runFrameId = null;
+  let isRunning = false;
+  let runStartTime = 0;
+  const MAX_RUN_MS = 2500;
 
   // ---------------- Syntax Highlighting ----------------
 
@@ -421,12 +425,20 @@
       outputBody.innerHTML = '<div class="out-placeholder">No output.</div>';
       return;
     }
+    const frag = document.createDocumentFragment();
     for (const item of snap.consoleOutput) {
       const div = document.createElement("div");
       div.className = `out-line${item.kind === "input" ? " is-input" : ""}`;
       div.textContent = item.kind === "input" ? `> ${item.text}` : item.text;
-      outputBody.appendChild(div);
+      frag.appendChild(div);
     }
+    if (snap.outputTruncatedCount > 0) {
+      const note = document.createElement("div");
+      note.className = "out-line is-note";
+      note.textContent = `... (${snap.outputTruncatedCount.toLocaleString()} additional output lines omitted)`;
+      frag.appendChild(note);
+    }
+    outputBody.appendChild(frag);
     outputBody.scrollTop = outputBody.scrollHeight;
   }
 
@@ -435,6 +447,7 @@
     div.className = "out-line is-error";
     div.textContent = msg;
     outputBody.appendChild(div);
+    outputBody.scrollTop = outputBody.scrollHeight;
   }
 
   function renderPipeline(compiled, snap) {
@@ -470,7 +483,35 @@
       .join("");
   }
 
-  // ---------------- Run & Ask Input ----------------
+  // ---------------- Run, Stop & Ask Input ----------------
+
+  function setRunningUI(running) {
+    isRunning = running;
+    runBtn.textContent = running ? "Stop" : "Run";
+    runBtn.classList.toggle("btn-danger", running);
+    runBtn.classList.toggle("btn-primary", !running);
+    runBtn.title = running ? "Stop running program" : "Run code (Ctrl+Enter)";
+  }
+
+  function cancelScheduledRun() {
+    if (runFrameId !== null) {
+      cancelAnimationFrame(runFrameId);
+      runFrameId = null;
+    }
+  }
+
+  function stopExecution(reason = "Stopped by user") {
+    cancelScheduledRun();
+    hideAskPrompt();
+    if (vm) {
+      const snap = vm.stop();
+      renderOutput(snap);
+      if (lastCompiled) renderPipeline(lastCompiled, snap);
+      appendError(reason);
+      setStatus(`Stopped (${snap.stepsExecuted.toLocaleString()} VM steps)`, "err");
+    }
+    setRunningUI(false);
+  }
 
   function showAskPrompt(info) {
     askPromptLabel.textContent = `ask ${info.varName} (${info.varType}):`;
@@ -483,33 +524,95 @@
     askPromptForm.classList.add("hidden");
   }
 
+  function pumpExecution() {
+    if (!vm) {
+      setRunningUI(false);
+      return;
+    }
+
+    try {
+      const snap = vm.runChunk(2500);
+      const elapsed = performance.now() - runStartTime;
+
+      if (snap.status === "WAITING_INPUT") {
+        cancelScheduledRun();
+        setRunningUI(false);
+        renderOutput(snap);
+        if (lastCompiled) renderPipeline(lastCompiled, snap);
+        setStatus(`Waiting for input (${snap.waitingForInput.varName})`, "wait");
+        showAskPrompt(snap.waitingForInput);
+        return;
+      }
+
+      if (snap.status === "HALTED") {
+        cancelScheduledRun();
+        setRunningUI(false);
+        renderOutput(snap);
+        if (lastCompiled) renderPipeline(lastCompiled, snap);
+        setStatus(`Done in ${elapsed.toFixed(1)}ms (${snap.stepsExecuted.toLocaleString()} VM steps)`, "ok");
+        return;
+      }
+
+      if (elapsed >= MAX_RUN_MS) {
+        stopExecution(`Execution timed out after ${(MAX_RUN_MS / 1000).toFixed(1)}s (possible infinite loop).`);
+        return;
+      }
+
+      // Still running: stream output live and schedule next non-blocking chunk
+      renderOutput(snap);
+      setStatus(`Running... (${snap.stepsExecuted.toLocaleString()} steps)`, "wait");
+      runFrameId = requestAnimationFrame(pumpExecution);
+    } catch (err) {
+      cancelScheduledRun();
+      setRunningUI(false);
+      if (vm) {
+        const snap = vm.getSnapshot();
+        if (snap.consoleOutput.length > 0) {
+          renderOutput(snap);
+        }
+        if (lastCompiled) renderPipeline(lastCompiled, snap);
+      }
+      const isInf = /infinite loop|stack overflow/i.test(err.message || "");
+      setStatus(isInf ? "Stopped (Infinite Loop)" : "Runtime Error", "err");
+      appendError(err.message || String(err));
+    }
+  }
+
   function runCode() {
+    if (isRunning) {
+      stopExecution("Execution stopped by user.");
+      return;
+    }
+
+    cancelScheduledRun();
     hideAskPrompt();
     errorLineNumber = null;
     updateEditorVisuals();
     outputBody.innerHTML = "";
 
-    const t0 = performance.now();
+    runStartTime = performance.now();
     try {
       const lexer = new DukeLang.Lexer(codeInput.value);
       const parser = new DukeLang.Parser(lexer);
       lastCompiled = parser.parseProgram();
 
+      if (lastCompiled.lexErrors && lastCompiled.lexErrors.length > 0) {
+        const firstErr = lastCompiled.lexErrors[0];
+        errorLineNumber = firstErr.line;
+        updateEditorVisuals();
+        setStatus("Lexer Error", "err");
+        for (const le of lastCompiled.lexErrors) {
+          appendError(`Lexer error (line ${le.line}): ${le.message}`);
+        }
+        return;
+      }
+
       vm = new DukeLang.VirtualMachine(lastCompiled.symbolTable, lastCompiled.tac);
       vm.resetExecution([]);
-      const snap = vm.runToPauseOrEnd();
-      const elapsed = (performance.now() - t0).toFixed(1);
-
-      renderOutput(snap);
-      renderPipeline(lastCompiled, snap);
-
-      if (snap.status === "WAITING_INPUT") {
-        setStatus(`Waiting for input (${snap.waitingForInput.varName})`, "wait");
-        showAskPrompt(snap.waitingForInput);
-      } else {
-        setStatus(`Done in ${elapsed}ms (${snap.stepsExecuted} VM steps)`, "ok");
-      }
+      setRunningUI(true);
+      pumpExecution();
     } catch (err) {
+      setRunningUI(false);
       if (err instanceof DukeLang.CompileError) {
         errorLineNumber = err.line;
         updateEditorVisuals();
@@ -530,25 +633,17 @@
 
     hideAskPrompt();
     vm.provideInput(val);
-
-    try {
-      const snap = vm.runToPauseOrEnd();
-      renderOutput(snap);
-      if (lastCompiled) renderPipeline(lastCompiled, snap);
-
-      if (snap.status === "WAITING_INPUT") {
-        setStatus(`Waiting for input (${snap.waitingForInput.varName})`, "wait");
-        showAskPrompt(snap.waitingForInput);
-      } else {
-        setStatus(`Done (${snap.stepsExecuted} VM steps)`, "ok");
-      }
-    } catch (err) {
-      setStatus("Runtime Error", "err");
-      appendError(err.message || String(err));
-    }
+    runStartTime = performance.now();
+    setRunningUI(true);
+    pumpExecution();
   });
 
   function clearOutput() {
+    if (isRunning) {
+      cancelScheduledRun();
+      if (vm) vm.stop();
+      setRunningUI(false);
+    }
     hideAskPrompt();
     errorLineNumber = null;
     updateEditorVisuals();

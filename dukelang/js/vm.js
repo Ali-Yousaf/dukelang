@@ -85,7 +85,10 @@
     constructor(symbolTable, tacLines, options = {}) {
       this.symbolTable = symbolTable.map((s) => ({ ...s }));
       this.rawTac = [...tacLines];
-      this.maxSteps = options.maxSteps || 15000;
+      this.maxSteps = options.maxSteps || 100000;
+      this.maxCallDepth = options.maxCallDepth || 500;
+      this.maxOutputLines = options.maxOutputLines || 500;
+      this.maxStagnantHits = options.maxStagnantHits || 25;
 
       this.instructions = [];
       this.labelMap = new Map();
@@ -97,18 +100,21 @@
 
       this.executionLog = [];
       this.consoleOutput = [];
+      this.outputTruncatedCount = 0;
       this.mainReturnValue = 0;
 
-      // Live execution state (supports both run-to-end and step-by-step)
+      // Live execution state (supports run-to-end, chunked async, and step-by-step)
       this.pc = 0;
       this.callStack = [];
       this.pendingParams = [];
       this.inputQueue = [];
       this.stepsExecuted = 0;
-      this.status = "READY"; // READY | RUNNING | WAITING_INPUT | HALTED | ERROR
+      this.status = "READY"; // READY | RUNNING | WAITING_INPUT | HALTED | STOPPED | ERROR
       this.waitingForInput = null;
       this.lastExecutedPC = -1;
       this.lastModifiedAddresses = new Set();
+      this.lastLoopKey = "";
+      this.stagnantLoopHits = 0;
 
       this.initializeMemory();
       this.decodeInstructions();
@@ -478,6 +484,7 @@
       this.initializeMemory();
       this.executionLog = [];
       this.consoleOutput = [];
+      this.outputTruncatedCount = 0;
       this.mainReturnValue = 0;
       this.pendingParams = [];
       this.inputQueue = [...inputTokens];
@@ -485,6 +492,8 @@
       this.waitingForInput = null;
       this.lastExecutedPC = -1;
       this.lastModifiedAddresses = new Set();
+      this.lastLoopKey = "";
+      this.stagnantLoopHits = 0;
 
       // 1. Run global initialization instructions before first function (only if main exists)
       const hasMain = this.funcMap.has("main");
@@ -565,8 +574,57 @@
       }
     }
 
+    pushConsoleOutput(entry) {
+      if (this.consoleOutput.length < this.maxOutputLines) {
+        this.consoleOutput.push(entry);
+      } else {
+        this.outputTruncatedCount++;
+      }
+    }
+
+    pushExecutionLog(entry) {
+      if (this.executionLog.length < 1000) {
+        this.executionLog.push(entry);
+      }
+    }
+
+    computeStateFingerprint(targetPC) {
+      let hash = 2166136261 >>> 0;
+      for (let i = 0; i < this.memory.length; i++) {
+        hash ^= this.memory[i];
+        hash = Math.imul(hash, 16777619) >>> 0;
+      }
+      return `${targetPC}:${this.callStack.length}:${hash}`;
+    }
+
+    checkBackwardJump(targetPC, lineNo) {
+      if (targetPC > this.pc) return;
+      const key = this.computeStateFingerprint(targetPC);
+      if (key === this.lastLoopKey) {
+        this.stagnantLoopHits++;
+        if (this.stagnantLoopHits >= this.maxStagnantHits) {
+          this.status = "ERROR";
+          throw new VMRuntimeError(
+            lineNo,
+            "Infinite loop detected — loop variables and memory state are not changing. Check your loop condition or counter update."
+          );
+        }
+      } else {
+        this.lastLoopKey = key;
+        this.stagnantLoopHits = 1;
+      }
+    }
+
+    stop() {
+      if (this.status === "RUNNING" || this.status === "READY" || this.status === "WAITING_INPUT") {
+        this.waitingForInput = null;
+        this.status = "STOPPED";
+      }
+      return this.getSnapshot();
+    }
+
     step() {
-      if (this.status === "HALTED" || this.status === "ERROR") {
+      if (this.status === "HALTED" || this.status === "STOPPED" || this.status === "ERROR") {
         return this.getSnapshot();
       }
       if (this.status === "WAITING_INPUT") {
@@ -582,7 +640,7 @@
         this.status = "ERROR";
         throw new VMRuntimeError(
           this.instructions[this.pc].lineNo,
-          `Infinite loop detected (exceeded ${this.maxSteps} VM steps).`
+          `Infinite loop detected (exceeded ${this.maxSteps.toLocaleString()} VM steps).`
         );
       }
 
@@ -707,7 +765,9 @@
             this.status = "ERROR";
             throw new VMRuntimeError(instr.lineNo, `Undefined label '${instr.result}'`);
           }
-          this.pc = this.labelMap.get(instr.result);
+          const targetPC = this.labelMap.get(instr.result);
+          this.checkBackwardJump(targetPC, instr.lineNo);
+          this.pc = targetPC;
           break;
         }
 
@@ -718,7 +778,9 @@
               this.status = "ERROR";
               throw new VMRuntimeError(instr.lineNo, `Undefined label '${instr.result}'`);
             }
-            this.pc = this.labelMap.get(instr.result);
+            const targetPC = this.labelMap.get(instr.result);
+            this.checkBackwardJump(targetPC, instr.lineNo);
+            this.pc = targetPC;
           } else {
             this.pc++;
           }
@@ -746,13 +808,15 @@
           }
 
           const rawInput = this.inputQueue.shift();
+          this.lastLoopKey = "";
+          this.stagnantLoopHits = 0;
           if (sym.type === "char") {
             const ch = rawInput.length > 0 ? rawInput[0] : "\0";
             this.writeCharToMem(this.memory, sym.address, ch.charCodeAt(0));
             this.lastModifiedAddresses.add(sym.address);
             const msg = `[ASK] ${sym.name} [@${sym.address}] <= '${ch}'`;
-            this.executionLog.push(msg);
-            this.consoleOutput.push({ kind: "input", text: `${sym.name} = '${ch}'` });
+            this.pushExecutionLog(msg);
+            this.pushConsoleOutput({ kind: "input", text: `${sym.name} = '${ch}'` });
           } else {
             const val = parseInt(rawInput, 10);
             if (Number.isNaN(val)) {
@@ -765,8 +829,8 @@
             this.writeIntToMem(this.memory, sym.address, val);
             this.lastModifiedAddresses.add(sym.address);
             const msg = `[ASK] ${sym.name} [@${sym.address}] <= ${val}`;
-            this.executionLog.push(msg);
-            this.consoleOutput.push({ kind: "input", text: `${sym.name} = ${val}` });
+            this.pushExecutionLog(msg);
+            this.pushConsoleOutput({ kind: "input", text: `${sym.name} = ${val}` });
           }
           this.pc++;
           break;
@@ -775,30 +839,30 @@
         case OpCode.OP_OUT: {
           if (VirtualMachine.isStringLiteral(instr.arg1)) {
             const text = VirtualMachine.parseStringLiteral(instr.arg1);
-            this.consoleOutput.push({ kind: "output", text });
-            this.executionLog.push(`[SAY] "${text}"`);
+            this.pushConsoleOutput({ kind: "output", text });
+            this.pushExecutionLog(`[SAY] "${text}"`);
           } else if (VirtualMachine.isCharLiteral(instr.arg1)) {
             const ch = String.fromCharCode(VirtualMachine.parseCharLiteral(instr.arg1));
-            this.consoleOutput.push({ kind: "output", text: ch });
-            this.executionLog.push(`[SAY] '${ch}'`);
+            this.pushConsoleOutput({ kind: "output", text: ch });
+            this.pushExecutionLog(`[SAY] '${ch}'`);
           } else {
             const symIdx = this.findSymbolIndex(instr.arg1);
             if (symIdx !== -1 && this.symbolTable[symIdx].type === "char") {
               const code = this.readCharFromMem(this.memory, this.symbolTable[symIdx].address);
               const ch = String.fromCharCode(code);
-              this.consoleOutput.push({ kind: "output", text: ch });
-              this.executionLog.push(
+              this.pushConsoleOutput({ kind: "output", text: ch });
+              this.pushExecutionLog(
                 `[SAY] ${instr.arg1} [@${this.symbolTable[symIdx].address}] => '${ch}'`
               );
             } else {
               const val = this.evalOperand(instr.arg1, instr.lineNo);
-              this.consoleOutput.push({ kind: "output", text: String(val) });
+              this.pushConsoleOutput({ kind: "output", text: String(val) });
               if (symIdx !== -1) {
-                this.executionLog.push(
+                this.pushExecutionLog(
                   `[SAY] ${instr.arg1} [@${this.symbolTable[symIdx].address}] => ${val}`
                 );
               } else {
-                this.executionLog.push(`[SAY] ${val}`);
+                this.pushExecutionLog(`[SAY] ${val}`);
               }
             }
           }
@@ -817,6 +881,13 @@
           if (!this.funcMap.has(instr.arg1)) {
             this.status = "ERROR";
             throw new VMRuntimeError(instr.lineNo, `Undefined function '${instr.arg1}'`);
+          }
+          if (this.callStack.length >= this.maxCallDepth) {
+            this.status = "ERROR";
+            throw new VMRuntimeError(
+              instr.lineNo,
+              `Stack overflow: max recursion depth (${this.maxCallDepth}) exceeded in '${instr.arg1}()'.`
+            );
           }
           const numArgs = instr.arg2 ? parseInt(instr.arg2, 10) : 0;
           if (this.pendingParams.length < numArgs) {
@@ -908,9 +979,25 @@
       return this.getSnapshot();
     }
 
+    runChunk(stepBudget = 2500) {
+      let ran = 0;
+      while (
+        ran < stepBudget &&
+        this.status !== "HALTED" &&
+        this.status !== "STOPPED" &&
+        this.status !== "WAITING_INPUT" &&
+        this.status !== "ERROR"
+      ) {
+        this.step();
+        ran++;
+      }
+      return this.getSnapshot();
+    }
+
     runToPauseOrEnd() {
       while (
         this.status !== "HALTED" &&
+        this.status !== "STOPPED" &&
         this.status !== "WAITING_INPUT" &&
         this.status !== "ERROR"
       ) {
@@ -942,6 +1029,7 @@
         mainReturnValue: this.mainReturnValue,
         waitingForInput: this.waitingForInput,
         consoleOutput: [...this.consoleOutput],
+        outputTruncatedCount: this.outputTruncatedCount,
         executionLog: [...this.executionLog],
         callStack: this.callStack.map((f) => f.funcName),
         memoryRows: this.getMemoryRows(),

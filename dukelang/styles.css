@@ -127,6 +127,15 @@ body {
   background: var(--accent-hover);
 }
 
+.btn-danger {
+  background: #dc2626;
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #ef4444;
+}
+
 .btn-outline {
   background: transparent;
   color: var(--text);
@@ -336,6 +345,11 @@ body {
 
 .out-line.is-error {
   color: var(--red);
+}
+
+.out-line.is-note {
+  color: var(--text-muted);
+  font-style: italic;
 }
 
 .out-placeholder {
